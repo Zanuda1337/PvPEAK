@@ -30,9 +30,12 @@ public class CampfireZonePatch
         if (!Plugin.ItsPvPEAK) { return true; }
         if (!Plugin.IsAfterAwake) { return true; }
         Character character = __instance.character;
+        if (!character) { return true; }
+        float distance_to_fire = Utility.DistanceToCampfire(character.Center, out Campfire reference_fire);
+        // Hunger must not increase while a scout waits near any campfire, lit or unlit.
+        if (statusType == STATUSTYPE.Hunger && amount > 0 && distance_to_fire <= 15) { return false; }
         Team team = Plugin.teamTracker.GetPlayerTeam(character.player);
         if ( team == null ) { return true; }
-        float distance_to_fire = Utility.DistanceToCampfire(character.Center, out Campfire reference_fire);
         if (distance_to_fire > 15 || reference_fire.state != Campfire.FireState.Off) { return true; }
         foreach (string userId in team.players)
         {
