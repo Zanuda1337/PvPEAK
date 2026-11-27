@@ -16,6 +16,7 @@ public class ConfigurationHandler
     public ConfigEntry<int> ConfigItemSafeDistance;
     public ConfigEntry<Key> KickKey;
     public ConfigEntry<bool> DisableKickAtCampfire;
+    public ConfigEntry<Key> ScoreDisplayKey;
     public ConfigEntry<float> FirstFinishBase;
     public ConfigEntry<float> SupportMaximum;
     public ConfigEntry<float> DefaultParSeconds;
@@ -46,6 +47,8 @@ public class ConfigurationHandler
             "Keyboard key used to kick in PvPEAK mode.");
         DisableKickAtCampfire = _config.Bind("Controls", "Disable Kick At Campfire", true,
             "Disable kicking within the configured item safe distance of a campfire.");
+        ScoreDisplayKey = _config.Bind("Controls", "Score Display Key", Key.U,
+            "Keyboard key used to show or hide the score display.");
 
         FirstFinishBase = _config.Bind("Scoring", "First Finish Base", 100f,
             "Base points for the first finisher before level and speed multipliers.");
