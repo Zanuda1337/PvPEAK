@@ -13,6 +13,8 @@ public class ConfigurationHandler
     public InputAction MenuAction { get; set; }
 
     public ConfigEntry<int> ConfigItemSafeDistance;
+    public ConfigEntry<Key> KickKey;
+    public ConfigEntry<bool> DisableKickAtCampfire;
 
     public int ItemSafeDistance => ConfigItemSafeDistance.Value;
 
@@ -32,6 +34,11 @@ public class ConfigurationHandler
         );
 
         Plugin.Logger.LogInfo("ConfigurationHandler: Item Safe Distance Loaded: " + ConfigItemSafeDistance.Value);
+
+        KickKey = _config.Bind("Controls", "Kick Key", Key.C,
+            "Keyboard key used to kick in PvPEAK mode.");
+        DisableKickAtCampfire = _config.Bind("Controls", "Disable Kick At Campfire", true,
+            "Disable kicking within the configured item safe distance of a campfire.");
 
         Plugin.Logger.LogInfo("ConfigurationHandler initialised");
     }

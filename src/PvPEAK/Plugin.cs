@@ -78,6 +78,7 @@ public partial class Plugin : BaseUnityPlugin
         _harmony.PatchAll(typeof(NetworkingPatch));
         _harmony.PatchAll(typeof(StatuePatch));
         _harmony.PatchAll(typeof(CampfireZonePatch));
+        _harmony.PatchAll(typeof(KickInputPatch));
         _harmony.PatchAll(typeof(RopePatch));
         _harmony.PatchAll(typeof(EndGamePatch));
         _harmony.PatchAll(typeof(MassAfflictionPatch));

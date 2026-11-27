@@ -39,14 +39,18 @@ public class StatuePatch
     [HarmonyTranspiler]
     static IEnumerable<CodeInstruction> SpawnItemsTranspiler(IEnumerable<CodeInstruction> instructions)
     {
-        // This one specific instance of spawn items doesn't return the items spanwed??? ytho???
-        CodeMatcher matcher = new CodeMatcher(instructions);
-        // Skip scout respawning. This is done unconditionally; try to find a way to not do this when mod is disabled.
-        List<Label> labels = matcher.MatchStartForward(new CodeMatch(OpCodes.Brfalse)).MatchStartBackwards(OpCodes.Call).Labels;
-        matcher.RemoveInstruction().Insert(CodeInstruction.Call(() => CheckSkipRespawn())).AddLabels(labels);
-        // Fix the code not returning the spawned items, for some reason
-        matcher.MatchStartForward(new CodeMatch(OpCodes.Pop)).SetOpcodeAndAdvance(OpCodes.Stloc_0);
-        return matcher.Instructions();
+        var code = instructions.ToList();
+        var reviveCheck = AccessTools.PropertyGetter(typeof(Ascents), nameof(Ascents.canReviveDead));
+        var calls = code.Where(instruction => instruction.Calls(reviveCheck)).ToList();
+        if (calls.Count != 1)
+        {
+            Plugin.Logger.LogWarning("Could not locate the statue revive check; leaving the original behavior unchanged.");
+            return code;
+        }
+
+        // Recent PEAK versions already store and return the spawned items.
+        calls[0].operand = AccessTools.Method(typeof(StatuePatch), nameof(CheckSkipRespawn));
+        return code;
     }
 
     //[HarmonyPatch(typeof(RespawnChest), nameof(RespawnChest.SpawnItems))]
