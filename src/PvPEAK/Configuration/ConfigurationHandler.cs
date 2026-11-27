@@ -16,9 +16,7 @@ public class ConfigurationHandler
     public ConfigEntry<int> ConfigItemSafeDistance;
     public ConfigEntry<Key> KickKey;
     public ConfigEntry<bool> DisableKickAtCampfire;
-    public ConfigEntry<Key> ScoreDisplayKey;
     public ConfigEntry<bool> FlyEnabled;
-    public ConfigEntry<Key> FlyKey;
     public ConfigEntry<float> FlySpeed;
     public ConfigEntry<float> FastFlySpeed;
     public ConfigEntry<float> FirstFinishBase;
@@ -51,12 +49,8 @@ public class ConfigurationHandler
             "Keyboard key used to kick in PvPEAK mode.");
         DisableKickAtCampfire = _config.Bind("Controls", "Disable Kick At Campfire", true,
             "Disable kicking within the configured item safe distance of a campfire.");
-        ScoreDisplayKey = _config.Bind("Controls", "Score Display Key", Key.U,
-            "Keyboard key used to show or hide the score display.");
         FlyEnabled = _config.Bind("Development", "Fly Enabled", false,
-            "Turns development fly mode on or off.");
-        FlyKey = _config.Bind("Development", "Fly Key", Key.G,
-            "Keyboard key used to toggle development fly mode.");
+            "Turns development fly mode on or off. The game starts with flight off unless this is true.");
         FlySpeed = _config.Bind("Development", "Fly Speed", 22f,
             "Flight speed in meters per second.");
         FastFlySpeed = _config.Bind("Development", "Fast Fly Speed", 66f,

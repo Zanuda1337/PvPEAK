@@ -5,7 +5,6 @@ using System.Text;
 using PvPEAK.Model;
 using TMPro;
 using UnityEngine;
-using UnityEngine.InputSystem;
 
 namespace PvPEAK.GameObjects;
 
@@ -18,7 +17,6 @@ internal sealed class ScoreDisplay : MonoBehaviour
     private int _historyCount;
     private float _showUntil;
     private float _addUntil;
-    private bool _visible = true;
     private TextMeshProUGUI? _scores;
     private TextMeshProUGUI? _winners;
     private string _scoreText = "";
@@ -34,11 +32,6 @@ internal sealed class ScoreDisplay : MonoBehaviour
             _showUntil = 0;
             return;
         }
-
-        var keyboard = Keyboard.current;
-        var key = Plugin.ConfigurationHandler.ScoreDisplayKey.Value;
-        if (keyboard != null && key > Key.None && key <= Key.MediaForward && keyboard[key].wasPressedThisFrame)
-            _visible = !_visible;
 
         if (match.History.Count == _historyCount) return;
 
@@ -57,7 +50,7 @@ internal sealed class ScoreDisplay : MonoBehaviour
             return;
 
         var match = Plugin.ScoreTransport?.Match;
-        bool showScores = Plugin.ItsPvPEAK && _visible && match != null;
+        bool showScores = Plugin.ItsPvPEAK && match != null;
         string scores = showScores ? BuildScores(match!) : "";
         string winners = Plugin.ItsPvPEAK && match != null ? BuildWinners(match) : "";
         Apply(_scores!, scores, ref _scoreText);

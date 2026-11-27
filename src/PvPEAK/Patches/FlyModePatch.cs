@@ -4,30 +4,15 @@ using UnityEngine.InputSystem;
 
 namespace PvPEAK.Patches;
 
-// Development flight. The toggle key and speeds come from the BepInEx config.
+// Development flight. It follows Fly Enabled in the BepInEx config and stays off unless that setting is true.
 [HarmonyPatch]
 internal static class FlyModePatch
 {
+    private static bool _gravityDisabled;
+
     private static bool IsActive()
     {
         return Plugin.ConfigurationHandler.FlyEnabled.Value;
-    }
-
-    [HarmonyPatch(typeof(Character), "Update")]
-    [HarmonyPostfix]
-    private static void Toggle(Character __instance)
-    {
-        if (!__instance.IsLocal || !__instance.CanDoInput())
-            return;
-
-        Keyboard? keyboard = Keyboard.current;
-        Key key = Plugin.ConfigurationHandler.FlyKey.Value;
-        if (keyboard == null || key <= Key.None || key > Key.MediaForward || !keyboard[key].wasPressedThisFrame)
-            return;
-
-        bool enabled = !Plugin.ConfigurationHandler.FlyEnabled.Value;
-        Plugin.ConfigurationHandler.FlyEnabled.Value = enabled;
-        Plugin.Logger.LogInfo(enabled ? "Fly mode enabled." : "Fly mode disabled.");
     }
 
     [HarmonyPatch(typeof(Character), nameof(Character.CheckGravity))]
@@ -57,8 +42,15 @@ internal static class FlyModePatch
     private static void Fly(CharacterMovement __instance)
     {
         Character character = __instance.character;
-        if (!IsActive() || !character || !character.IsLocal || character.refs?.ragdoll == null)
+        if (!character || !character.IsLocal || character.refs?.ragdoll == null)
             return;
+        if (!IsActive())
+        {
+            if (_gravityDisabled)
+                RestoreGravity(character);
+            return;
+        }
+        _gravityDisabled = true;
 
         character.data.isGrounded = false;
         character.data.sinceGrounded = 0f;
@@ -85,6 +77,19 @@ internal static class FlyModePatch
             rig.useGravity = false;
             rig.linearVelocity = velocity;
             rig.angularVelocity = Vector3.zero;
+        }
+    }
+
+    private static void RestoreGravity(Character character)
+    {
+        _gravityDisabled = false;
+        var parts = character.refs.ragdoll.partList;
+        for (int i = 0; i < parts.Count; i++)
+        {
+            Rigidbody rig = parts[i].rig;
+            if (!rig || rig.isKinematic)
+                continue;
+            rig.useGravity = true;
         }
     }
 
