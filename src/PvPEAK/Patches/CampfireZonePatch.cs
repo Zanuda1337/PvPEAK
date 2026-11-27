@@ -54,10 +54,11 @@ public class CampfireZonePatch
 
     [HarmonyPatch(typeof(Campfire), nameof(Campfire.Light_Rpc))]
     [HarmonyPostfix]
-    static void LightRPCPostfix(Campfire __instance)
+    static void LightRPCPostfix(Campfire __instance, bool updateSegment)
     {
         if (!Plugin.ItsPvPEAK) { return; }
         if (!PhotonNetwork.IsMasterClient) { return; }
+        Plugin.ScoreTracking?.CampfireLit(__instance, updateSegment);
             foreach (Character character in Character.AllCharacters)
         {
             if (character.data.dead || character.data.fullyPassedOut)

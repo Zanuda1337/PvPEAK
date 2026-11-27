@@ -46,6 +46,8 @@ public partial class Plugin : BaseUnityPlugin
     //public static Networking networking;
     public static bool CheatsEnabled = false;
     public static InputAction _toggleCheatsAction;
+    internal static ScoreTransport? ScoreTransport;
+    internal static ScoreTracking? ScoreTracking;
 
     private void Awake()
     {
@@ -53,6 +55,9 @@ public partial class Plugin : BaseUnityPlugin
         Logger.LogInfo("[PvPEAK-improved] Hello world!");
         Logger.LogInfo($"Plugin {Id} is loaded!");
         ConfigurationHandler = new ConfigurationHandler(Config);
+        ScoreTransport = gameObject.AddComponent<ScoreTransport>();
+        ScoreTracking = gameObject.AddComponent<ScoreTracking>();
+        gameObject.AddComponent<ScoreDisplay>();
         //NetworkingUtilities.MAX_PLAYERS = ConfigurationHandler.MaxPlayers;
         // Harmony.DEBUG = true;
 
@@ -118,6 +123,7 @@ public partial class Plugin : BaseUnityPlugin
 
     public static void Reset()
     {
+        ScoreTransport?.ClearLocal();
         campfireBackpackMapping.Clear();
         campfireFoodMapping.Clear();
         CampfireList.Clear();

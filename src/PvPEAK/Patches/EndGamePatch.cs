@@ -4,6 +4,7 @@ using PvPEAK.Model;
 using Photon.Pun;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 using Zorro.Core;
@@ -56,6 +57,13 @@ internal class EndGamePatch
         {
             Plugin.winningTeam = team;
         }
+    }
+
+    [HarmonyPatch(typeof(PeakHandler), nameof(PeakHandler.SummonHelicopter))]
+    [HarmonyPrefix]
+    static void SummonHelicopterPrefix()
+    {
+        Plugin.ScoreTracking?.FinishGame();
     }
 
     [HarmonyPatch(typeof(Item), nameof(Item.CanUsePrimary))]
@@ -132,6 +140,13 @@ internal class EndGamePatch
     static bool CheckWinConditionPrefix(ref bool __result, Character c)
     {
         if (!Plugin.ItsPvPEAK) { return true; }
+        var score = Plugin.ScoreTransport?.Match;
+        if (score != null && score.IsFinished && score.Totals.Count > 0)
+        {
+            var team = Plugin.teamTracker.GetPlayerTeam(c.player);
+            __result = team != null && score.GetWinningTeams().Contains(ColorUtility.ToHtmlStringRGBA(team.teamColor));
+            return false;
+        }
         if (Plugin.winningTeam == null) { return true; }
         if (!Plugin.winningTeam.HasPlayer(c.player.photonView.Owner))
         {
