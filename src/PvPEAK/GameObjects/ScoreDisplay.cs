@@ -37,9 +37,7 @@ internal sealed class ScoreDisplay : MonoBehaviour
 
         var keyboard = Keyboard.current;
         var key = Plugin.ConfigurationHandler.ScoreDisplayKey.Value;
-        var character = Character.localCharacter;
-        if (character && character.CanDoInput() && keyboard != null && key > Key.None && key <= Key.MediaForward &&
-            keyboard[key].wasPressedThisFrame)
+        if (keyboard != null && key > Key.None && key <= Key.MediaForward && keyboard[key].wasPressedThisFrame)
             _visible = !_visible;
 
         if (match.History.Count == _historyCount) return;
@@ -62,20 +60,24 @@ internal sealed class ScoreDisplay : MonoBehaviour
         bool showScores = Plugin.ItsPvPEAK && _visible && match != null;
         string scores = showScores ? BuildScores(match!) : "";
         string winners = Plugin.ItsPvPEAK && match != null ? BuildWinners(match) : "";
-        if (_scoreText != scores)
+        Apply(_scores!, scores, ref _scoreText);
+        Apply(_winners!, winners, ref _winnerText);
+    }
+
+    // Keep the labels active. Deactivating a TextMeshPro object clears its renderer,
+    // and the next activation leaves it culled, so the scoreboard never comes back.
+    private static void Apply(TextMeshProUGUI label, string value, ref string cache)
+    {
+        if (!label.gameObject.activeSelf)
+            label.gameObject.SetActive(true);
+        if (cache != value)
         {
-            _scores!.text = scores;
-            _scoreText = scores;
+            label.text = value;
+            cache = value;
+            label.ForceMeshUpdate(true);
         }
-        if (_winnerText != winners)
-        {
-            _winners!.text = winners;
-            _winnerText = winners;
-        }
-        if (_scores!.gameObject.activeSelf != (scores.Length > 0))
-            _scores.gameObject.SetActive(scores.Length > 0);
-        if (_winners!.gameObject.activeSelf != (winners.Length > 0))
-            _winners.gameObject.SetActive(winners.Length > 0);
+        if (label.canvasRenderer != null)
+            label.canvasRenderer.cull = false;
     }
 
     private string BuildScores(ScoreMatch match)
@@ -165,7 +167,6 @@ internal sealed class ScoreDisplay : MonoBehaviour
         rect.pivot = alignment == TextAlignmentOptions.Center ? new Vector2(0.5f, 0.5f) : new Vector2(0f, 1f);
         rect.anchoredPosition = position;
         rect.sizeDelta = sizeDelta;
-        obj.SetActive(false);
         return label;
     }
 
