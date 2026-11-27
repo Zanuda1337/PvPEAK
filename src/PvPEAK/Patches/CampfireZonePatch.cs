@@ -58,12 +58,20 @@ public class CampfireZonePatch
     {
         if (!Plugin.ItsPvPEAK) { return; }
         if (!PhotonNetwork.IsMasterClient) { return; }
-        Plugin.ScoreTracking?.CampfireLit(__instance, updateSegment);
-            foreach (Character character in Character.AllCharacters)
+        try
+        {
+            Plugin.ScoreTracking?.CampfireLit(__instance, updateSegment);
+        }
+        catch (Exception error)
+        {
+            Plugin.Logger.LogError($"Could not update scores at the campfire: {error}");
+        }
+        foreach (Character character in Character.AllCharacters)
         {
             if (character.data.dead || character.data.fullyPassedOut)
             {
-                character.photonView.RPC("RPCA_ReviveAtPosition", RpcTarget.All, __instance.transform.position + __instance.transform.up * 8f, true);
+                // -1 is PEAK's sentinel for revival without a statue segment.
+                character.photonView.RPC("RPCA_ReviveAtPosition", RpcTarget.All, __instance.transform.position + __instance.transform.up * 8f, true, -1);
             }
         }
     }
