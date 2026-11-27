@@ -17,6 +17,10 @@ public class ConfigurationHandler
     public ConfigEntry<Key> KickKey;
     public ConfigEntry<bool> DisableKickAtCampfire;
     public ConfigEntry<Key> ScoreDisplayKey;
+    public ConfigEntry<bool> FlyEnabled;
+    public ConfigEntry<Key> FlyKey;
+    public ConfigEntry<float> FlySpeed;
+    public ConfigEntry<float> FastFlySpeed;
     public ConfigEntry<float> FirstFinishBase;
     public ConfigEntry<float> SupportMaximum;
     public ConfigEntry<float> DefaultParSeconds;
@@ -49,6 +53,14 @@ public class ConfigurationHandler
             "Disable kicking within the configured item safe distance of a campfire.");
         ScoreDisplayKey = _config.Bind("Controls", "Score Display Key", Key.U,
             "Keyboard key used to show or hide the score display.");
+        FlyEnabled = _config.Bind("Development", "Fly Enabled", false,
+            "Allow development fly mode. Flight stays off until this is enabled.");
+        FlyKey = _config.Bind("Development", "Fly Key", Key.G,
+            "Keyboard key used to toggle development fly mode.");
+        FlySpeed = _config.Bind("Development", "Fly Speed", 22f,
+            "Flight speed in meters per second.");
+        FastFlySpeed = _config.Bind("Development", "Fast Fly Speed", 66f,
+            "Flight speed in meters per second while Shift is held.");
 
         FirstFinishBase = _config.Bind("Scoring", "First Finish Base", 100f,
             "Base points for the first finisher before level and speed multipliers.");
