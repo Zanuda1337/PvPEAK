@@ -50,6 +50,7 @@ public partial class Plugin : BaseUnityPlugin
     private void Awake()
     {
         Logger = base.Logger;
+        Logger.LogInfo("[PvPEAK-improved] Hello world!");
         Logger.LogInfo($"Plugin {Id} is loaded!");
         ConfigurationHandler = new ConfigurationHandler(Config);
         //NetworkingUtilities.MAX_PLAYERS = ConfigurationHandler.MaxPlayers;

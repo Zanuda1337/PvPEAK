@@ -11,14 +11,14 @@
 
 ## Этап 1. Проверка загрузки мода
 
-- [ ] В `src/PvPEAK/Plugin.cs` добавить запись в `Awake()` после `Logger = base.Logger`:
+- [x] В `src/PvPEAK/Plugin.cs` добавить запись в `Awake()` после `Logger = base.Logger`:
 
   ```csharp
   Logger.LogInfo("[PvPEAK-improved] Hello world!");
   ```
 
-- [ ] Собрать и при необходимости установить `com.github.HuFlungDu.PvPEAK.dll` в используемую папку плагинов BepInEx, проверив, не сделала ли это сборка. Не устанавливать рядом вторую копию плагина с тем же GUID.
-- [ ] Запустить PEAK и найти `[PvPEAK-improved] Hello world!` в `BepInEx/LogOutput.log`. При ошибке проверить загрузку плагина и зависимости.
+- [x] Собрать и установить `com.github.HuFlungDu.PvPEAK.dll` в используемую папку плагинов BepInEx. Предыдущая DLL сохранена в `artifacts/stage1-backup/`; установлен отсутствовавший `SoftDependencyFix` 1.0.0.
+- [x] Запустить PEAK и найти `[PvPEAK-improved] Hello world!` в `BepInEx/LogOutput.log`: пользователь подтвердил наличие строки.
 
 ## Этап 2. Переназначение пинка
 
