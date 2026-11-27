@@ -58,6 +58,7 @@ public partial class Plugin : BaseUnityPlugin
         ScoreTransport = gameObject.AddComponent<ScoreTransport>();
         ScoreTracking = gameObject.AddComponent<ScoreTracking>();
         gameObject.AddComponent<ScoreDisplay>();
+        gameObject.AddComponent<ZonePrompts>();
         //NetworkingUtilities.MAX_PLAYERS = ConfigurationHandler.MaxPlayers;
         // Harmony.DEBUG = true;
 

@@ -54,7 +54,7 @@ public class ConfigurationHandler
         ScoreDisplayKey = _config.Bind("Controls", "Score Display Key", Key.U,
             "Keyboard key used to show or hide the score display.");
         FlyEnabled = _config.Bind("Development", "Fly Enabled", false,
-            "Allow development fly mode. Flight stays off until this is enabled.");
+            "Turns development fly mode on or off.");
         FlyKey = _config.Bind("Development", "Fly Key", Key.G,
             "Keyboard key used to toggle development fly mode.");
         FlySpeed = _config.Bind("Development", "Fly Speed", 22f,

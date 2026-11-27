@@ -8,29 +8,15 @@ namespace PvPEAK.Patches;
 [HarmonyPatch]
 internal static class FlyModePatch
 {
-    internal static bool Enabled;
-
     private static bool IsActive()
     {
-        if (!Plugin.ConfigurationHandler.FlyEnabled.Value)
-        {
-            Enabled = false;
-            return false;
-        }
-
-        return Enabled;
+        return Plugin.ConfigurationHandler.FlyEnabled.Value;
     }
 
     [HarmonyPatch(typeof(Character), "Update")]
     [HarmonyPostfix]
     private static void Toggle(Character __instance)
     {
-        if (!Plugin.ConfigurationHandler.FlyEnabled.Value)
-        {
-            Enabled = false;
-            return;
-        }
-
         if (!__instance.IsLocal || !__instance.CanDoInput())
             return;
 
@@ -39,8 +25,9 @@ internal static class FlyModePatch
         if (keyboard == null || key <= Key.None || key > Key.MediaForward || !keyboard[key].wasPressedThisFrame)
             return;
 
-        Enabled = !Enabled;
-        Plugin.Logger.LogInfo(Enabled ? "Fly mode enabled." : "Fly mode disabled.");
+        bool enabled = !Plugin.ConfigurationHandler.FlyEnabled.Value;
+        Plugin.ConfigurationHandler.FlyEnabled.Value = enabled;
+        Plugin.Logger.LogInfo(enabled ? "Fly mode enabled." : "Fly mode disabled.");
     }
 
     [HarmonyPatch(typeof(Character), nameof(Character.CheckGravity))]

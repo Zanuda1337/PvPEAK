@@ -212,6 +212,17 @@ public class ItemTracker
         }
         return true;
     }
+    public bool TryGetOwningTeam(Item item, out Team? team)
+    {
+        team = null;
+        if (!item || item.photonView == null)
+            return false;
+        if (!mappings.TryGetValue(item.photonView.ViewID, out Team existing))
+            return false;
+        team = existing;
+        return team != null;
+    }
+
     public bool ItemIsOwned(Item item)
     {
         bool ret = false;
