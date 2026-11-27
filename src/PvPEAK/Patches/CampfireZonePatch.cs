@@ -6,7 +6,9 @@ using Photon.Pun;
 using Photon.Realtime;
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text;
+using UnityEngine;
 using static CharacterAfflictions;
 
 namespace PvPEAK.Patches;
@@ -52,27 +54,84 @@ public class CampfireZonePatch
         return false;
     }
 
+    private static MethodInfo? _reviveAtPosition;
+    private static MethodInfo? _reviveCharacter;
+    private static MethodInfo? _warpPlayer;
+
     [HarmonyPatch(typeof(Campfire), nameof(Campfire.Light_Rpc))]
     [HarmonyPostfix]
     static void LightRPCPostfix(Campfire __instance, bool updateSegment)
     {
         if (!Plugin.ItsPvPEAK) { return; }
-        if (!PhotonNetwork.IsMasterClient) { return; }
+        if (PhotonNetwork.IsMasterClient)
+        {
+            try
+            {
+                Plugin.ScoreTracking?.CampfireLit(__instance, updateSegment);
+            }
+            catch (Exception error)
+            {
+                Plugin.Logger.LogError($"Could not update scores at the campfire: {error}");
+            }
+        }
+        // Light_Rpc already runs on every client. Revive locally instead of sending another RPC from inside it.
+        ReviveDownedPlayers(__instance);
+    }
+
+    private static void ReviveDownedPlayers(Campfire campfire)
+    {
+        if (!campfire) return;
+        _reviveAtPosition ??= AccessTools.Method(typeof(Character), "RPCA_ReviveAtPosition", new[] { typeof(Vector3), typeof(bool), typeof(int) });
+        if (_reviveAtPosition == null)
+        {
+            Plugin.Logger.LogError("RPCA_ReviveAtPosition was not found; downed scouts were not revived.");
+            return;
+        }
+
+        Vector3 position = campfire.transform.position + campfire.transform.up * 8f;
+        var characters = new List<Character>(Character.AllCharacters);
+        int revived = 0;
+        foreach (Character character in characters)
+        {
+            if (!character || character.isBot || character.isScoutmaster || character.data == null)
+                continue;
+            if (!character.data.dead && !character.data.passedOut && !character.data.fullyPassedOut)
+                continue;
+            try
+            {
+                // -1 tells PEAK this is not a statue revive, so no biome is skipped.
+                _reviveAtPosition.Invoke(character, new object[] { position, true, -1 });
+                revived++;
+            }
+            catch (Exception error)
+            {
+                if (!TryReviveWithoutDroppingItems(character, position))
+                    Plugin.Logger.LogError($"Could not revive {character.characterName}: {error.InnerException ?? error}");
+                else
+                    revived++;
+            }
+        }
+        if (revived > 0)
+            Plugin.Logger.LogInfo($"Revived {revived} scouts at {campfire.name}.");
+    }
+
+    // The game revive drops held items first. If that throws, still clear the downed state and move the scout.
+    private static bool TryReviveWithoutDroppingItems(Character character, Vector3 position)
+    {
+        _reviveCharacter ??= AccessTools.Method(typeof(Character), "ReviveCharacter", new[] { typeof(bool) });
+        _warpPlayer ??= AccessTools.Method(typeof(Character), "WarpPlayer", new[] { typeof(Vector3), typeof(bool) });
+        if (_reviveCharacter == null || _warpPlayer == null)
+            return false;
         try
         {
-            Plugin.ScoreTracking?.CampfireLit(__instance, updateSegment);
+            _reviveCharacter.Invoke(character, new object[] { true });
+            _warpPlayer.Invoke(character, new object[] { position, true });
+            return true;
         }
         catch (Exception error)
         {
-            Plugin.Logger.LogError($"Could not update scores at the campfire: {error}");
-        }
-        foreach (Character character in Character.AllCharacters)
-        {
-            if (character.data.dead || character.data.fullyPassedOut)
-            {
-                // -1 is PEAK's sentinel for revival without a statue segment.
-                character.photonView.RPC("RPCA_ReviveAtPosition", RpcTarget.All, __instance.transform.position + __instance.transform.up * 8f, true, -1);
-            }
+            Plugin.Logger.LogError($"Could not finish reviving {character.characterName}: {error.InnerException ?? error}");
+            return false;
         }
     }
 

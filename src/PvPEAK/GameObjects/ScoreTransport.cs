@@ -9,9 +9,10 @@ using UnityEngine;
 namespace PvPEAK.GameObjects;
 
 // Room properties retain the last published snapshot for late joins and host migration.
-internal sealed class ScoreTransport : MonoBehaviourPunCallbacks
+internal sealed class ScoreTransport : MonoBehaviourPunCallbacks, IOnEventCallback
 {
     private const string PropertyName = "PvPEAK.Score.v1";
+    private const byte ScoreEventCode = 173;
     private const int MaximumSnapshotCharacters = 60000;
     private static readonly JsonSerializerSettings JsonSettings = new()
     {
@@ -35,6 +36,8 @@ internal sealed class ScoreTransport : MonoBehaviourPunCallbacks
         }
         if (!PhotonNetwork.CurrentRoom.SetCustomProperties(new Hashtable { [PropertyName] = json }))
             return false;
+        // Room properties can arrive late. The event delivers the same snapshot as soon as someone scores.
+        PhotonNetwork.RaiseEvent(ScoreEventCode, json, new RaiseEventOptions { Receivers = ReceiverGroup.Others }, SendOptions.SendReliable);
         Match = match;
         Changed?.Invoke();
         return true;
@@ -46,6 +49,12 @@ internal sealed class ScoreTransport : MonoBehaviourPunCallbacks
     {
         if (!PhotonNetwork.IsMasterClient && propertiesThatChanged.ContainsKey(PropertyName))
             Read(propertiesThatChanged[PropertyName]);
+    }
+
+    public void OnEvent(EventData photonEvent)
+    {
+        if (!PhotonNetwork.IsMasterClient && photonEvent.Code == ScoreEventCode)
+            Read(photonEvent.CustomData);
     }
 
     public override void OnJoinedRoom() => ReadCurrentRoom();

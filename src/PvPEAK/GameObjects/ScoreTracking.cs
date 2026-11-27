@@ -10,6 +10,8 @@ namespace PvPEAK.GameObjects;
 
 internal sealed class ScoreTracking : MonoBehaviour
 {
+    private readonly HashSet<string> _announcedFinishers = new(StringComparer.Ordinal);
+    private int _announcedLevel = int.MinValue;
     private double _nextPublish;
 
     internal void CampfireLit(Campfire fire, bool updateSegment)
@@ -89,7 +91,13 @@ internal sealed class ScoreTracking : MonoBehaviour
                 CampfireLit(beach, true);
         }
         var match = transport?.Match;
-        if (match?.CurrentLevel == null || match.CurrentTargetSegment == null) return;
+        if (match == null)
+        {
+            _announcedFinishers.Clear();
+            _announcedLevel = int.MinValue;
+            return;
+        }
+        if (match.CurrentLevel == null || match.CurrentTargetSegment == null) return;
         var target = match.CurrentTargetSegment == -1 ? null :
             Plugin.CampfireList.FirstOrDefault(c => c && (int)c.advanceToSegment == match.CurrentTargetSegment);
         if (match.CurrentTargetSegment != -1 && !target) return;
@@ -97,12 +105,43 @@ internal sealed class ScoreTracking : MonoBehaviour
         double elapsed = Math.Max(0, PhotonNetwork.Time - match.CurrentStartTime!.Value);
         bool closed = match.CloseIfExpired(elapsed);
         if (!closed) Sample(match, target);
-        if (closed || PhotonNetwork.Time >= _nextPublish)
+        bool somebodyArrived = !closed && AnnounceNewFinishers(match);
+        if (closed || somebodyArrived || PhotonNetwork.Time >= _nextPublish)
         {
             if (closed) LogLastLevel(match);
             transport!.Publish(match);
             _nextPublish = PhotonNetwork.Time + 0.5;
         }
+    }
+
+    private bool AnnounceNewFinishers(ScoreMatch match)
+    {
+        int levelNumber = match.CurrentLevelNumber ?? int.MinValue;
+        if (levelNumber != _announcedLevel)
+        {
+            _announcedFinishers.Clear();
+            _announcedLevel = levelNumber;
+        }
+        if (match.CurrentLevel == null) return false;
+
+        bool added = false;
+        foreach (var team in match.CurrentLevel.Teams.Values)
+        foreach (var player in team.Players)
+        {
+            if (!player.Value.HasFinished || !_announcedFinishers.Add(player.Key))
+                continue;
+            added = true;
+            Plugin.Logger.LogInfo($"Scoring: {PlayerName(player.Key)} reached the campfire.");
+        }
+        return added;
+    }
+
+    internal static string PlayerName(string userId)
+    {
+        if (Plugin.player_mapping.TryGetValue(userId, out Player player) && player && player.character &&
+            !string.IsNullOrWhiteSpace(player.character.characterName))
+            return player.character.characterName;
+        return "Игрок";
     }
 
     private static void Sample(ScoreMatch match, Campfire? target)

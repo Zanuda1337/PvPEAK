@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using PvPEAK.Model;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -9,14 +12,17 @@ namespace PvPEAK.GameObjects;
 internal sealed class ScoreDisplay : MonoBehaviour
 {
     private readonly Dictionary<string, double> _previousTotals = new(StringComparer.Ordinal);
+    private readonly StringBuilder _text = new();
     private Dictionary<string, double> _baseTotals = new(StringComparer.Ordinal);
     private Dictionary<string, double> _currentTotals = new(StringComparer.Ordinal);
     private int _historyCount;
     private float _showUntil;
     private float _addUntil;
-    private GUIStyle? _style;
-    private GUIStyle? _winnerStyle;
     private bool _visible = true;
+    private TextMeshProUGUI? _scores;
+    private TextMeshProUGUI? _winners;
+    private string _scoreText = "";
+    private string _winnerText = "";
 
     private void Update()
     {
@@ -47,26 +53,38 @@ internal sealed class ScoreDisplay : MonoBehaviour
         _showUntil = Time.unscaledTime + 10f;
     }
 
-    private void OnGUI()
+    private void LateUpdate()
     {
+        if (!EnsureLabels())
+            return;
+
         var match = Plugin.ScoreTransport?.Match;
-        if (Plugin.ItsPvPEAK && match != null && match.IsFinished && match.Totals.Count > 0)
+        bool showScores = Plugin.ItsPvPEAK && _visible && match != null;
+        string scores = showScores ? BuildScores(match!) : "";
+        string winners = Plugin.ItsPvPEAK && match != null ? BuildWinners(match) : "";
+        if (_scoreText != scores)
         {
-            _winnerStyle ??= new GUIStyle(GUI.skin.label) { fontSize = 36, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            int winnerRow = 0;
-            foreach (string winner in match.GetWinningTeams())
-            {
-                _winnerStyle.normal.textColor = ColorUtility.TryParseHtmlString("#" + winner, out Color color) ? color : Color.white;
-                GUI.Label(new Rect(0, Screen.height * 0.25f + winnerRow * 48, Screen.width, 48), $"Победители: {ScoreTeamNames.GetName(winner)}", _winnerStyle);
-                winnerRow++;
-            }
+            _scores!.text = scores;
+            _scoreText = scores;
         }
-        if (!Plugin.ItsPvPEAK || match == null || !_visible) return;
+        if (_winnerText != winners)
+        {
+            _winners!.text = winners;
+            _winnerText = winners;
+        }
+        if (_scores!.gameObject.activeSelf != (scores.Length > 0))
+            _scores.gameObject.SetActive(scores.Length > 0);
+        if (_winners!.gameObject.activeSelf != (winners.Length > 0))
+            _winners.gameObject.SetActive(winners.Length > 0);
+    }
+
+    private string BuildScores(ScoreMatch match)
+    {
         bool showLevelResult = Time.unscaledTime < _showUntil;
         var totals = showLevelResult ? _currentTotals : match.GetLiveTotals();
-        if (totals.Count == 0) return;
-        _style ??= new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold };
-        int row = 0;
+        if (totals.Count == 0) return "";
+
+        _text.Clear();
         foreach (var entry in totals.OrderByDescending(entry => entry.Value).ThenBy(entry => entry.Key, StringComparer.Ordinal))
         {
             _baseTotals.TryGetValue(entry.Key, out double previous);
@@ -74,9 +92,124 @@ internal sealed class ScoreDisplay : MonoBehaviour
             string points = showLevelResult && Time.unscaledTime < _addUntil && delta > 0
                 ? $"{previous:0.##} (+{delta:0.##})"
                 : $"{entry.Value:0.##}";
-            _style.normal.textColor = ColorUtility.TryParseHtmlString("#" + entry.Key, out Color color) ? color : Color.white;
-            GUI.Label(new Rect(30, 100 + row * 34, 600, 32), $"{ScoreTeamNames.GetName(entry.Key)}: {points}", _style);
-            row++;
+            if (_text.Length > 0) _text.Append('\n');
+            _text.Append("<color=#").Append(ColorHex(entry.Key)).Append('>');
+            _text.Append(Sanitize(ScoreTeamNames.GetName(entry.Key))).Append(": ").Append(points);
+            if (match.CurrentLevel != null && match.CurrentLevel.Teams.TryGetValue(entry.Key, out var progress))
+            {
+                foreach (var player in progress.Players
+                    .Where(player => player.Value.HasFinished)
+                    .OrderBy(player => player.Value.FinishTime ?? double.MaxValue)
+                    .ThenBy(player => player.Key, StringComparer.Ordinal))
+                {
+                    _text.Append('\n').Append("  ").Append(Sanitize(ScoreTracking.PlayerName(player.Key)));
+                }
+            }
+            _text.Append("</color>");
         }
+        return _text.ToString();
     }
+
+    private string BuildWinners(ScoreMatch match)
+    {
+        if (!match.IsFinished || match.Totals.Count == 0) return "";
+        _text.Clear();
+        foreach (string winner in match.GetWinningTeams())
+        {
+            if (_text.Length > 0) _text.Append('\n');
+            _text.Append("<color=#").Append(ColorHex(winner)).Append(">Победители: ")
+                .Append(Sanitize(ScoreTeamNames.GetName(winner))).Append("</color>");
+        }
+        return _text.ToString();
+    }
+
+    private bool EnsureLabels()
+    {
+        if (_scores && _winners)
+            return true;
+
+        GUIManager gui = GUIManager.instance;
+        if (!gui || !gui.interactNameText || gui.interactNameText.font == null || !gui.hudCanvas)
+            return false;
+
+        Transform parent = gui.hudCanvasGroup != null ? gui.hudCanvasGroup.transform : gui.hudCanvas.transform;
+        TMP_FontAsset font = gui.interactNameText.font.HasCharacter('Б', true)
+            ? gui.interactNameText.font
+            : FontWithCyrillic(gui.interactNameText.font);
+        Material shadow = ShadowMaterial(font);
+        _scores = CreateLabel(parent, "PvPEAK Scores", font, shadow, 28f, TextAlignmentOptions.TopLeft,
+            new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(36f, -80f), new Vector2(760f, 700f));
+        _winners = CreateLabel(parent, "PvPEAK Winners", font, shadow, 40f, TextAlignmentOptions.Center,
+            new Vector2(0.5f, 0.75f), new Vector2(0.5f, 0.75f), Vector2.zero, new Vector2(1200f, 240f));
+        return true;
+    }
+
+    private static TextMeshProUGUI CreateLabel(Transform parent, string name, TMP_FontAsset font, Material shadow,
+        float size, TextAlignmentOptions alignment, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 sizeDelta)
+    {
+        var obj = new GameObject(name);
+        obj.transform.SetParent(parent, false);
+        var label = obj.AddComponent<TextMeshProUGUI>();
+        label.font = font;
+        label.fontMaterial = shadow;
+        label.fontSize = size;
+        label.alignment = alignment;
+        label.color = Color.white;
+        label.richText = true;
+        label.raycastTarget = false;
+        label.overflowMode = TextOverflowModes.Overflow;
+        label.textWrappingMode = TextWrappingModes.NoWrap;
+        RectTransform rect = label.rectTransform;
+        rect.anchorMin = anchorMin;
+        rect.anchorMax = anchorMax;
+        rect.pivot = alignment == TextAlignmentOptions.Center ? new Vector2(0.5f, 0.5f) : new Vector2(0f, 1f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = sizeDelta;
+        obj.SetActive(false);
+        return label;
+    }
+
+    private static Material ShadowMaterial(TMP_FontAsset font)
+    {
+        string shadowName = font.name + " Shadow";
+        Material[] materials = Resources.FindObjectsOfTypeAll<Material>();
+        foreach (Material material in materials)
+        {
+            if (material && material.name == shadowName)
+                return material;
+        }
+
+        var copy = new Material(font.material) { name = shadowName };
+        copy.EnableKeyword("UNDERLAY_ON");
+        if (copy.HasProperty("_UnderlayColor"))
+        {
+            copy.SetColor("_UnderlayColor", new Color(0f, 0f, 0f, 0.9f));
+            copy.SetFloat("_UnderlayOffsetX", 0.55f);
+            copy.SetFloat("_UnderlayOffsetY", -0.55f);
+            copy.SetFloat("_UnderlayDilate", 0.2f);
+            copy.SetFloat("_UnderlaySoftness", 0.08f);
+        }
+        return copy;
+    }
+
+    private static TMP_FontAsset FontWithCyrillic(TMP_FontAsset fallback)
+    {
+        TMP_FontAsset? pangolin = null;
+        foreach (TMP_FontAsset font in Resources.FindObjectsOfTypeAll<TMP_FontAsset>())
+        {
+            if (!font || !font.HasCharacter('Б', true))
+                continue;
+            if (font.name.Contains("Pangolin"))
+                pangolin = font;
+            else if (pangolin == null)
+                pangolin = font;
+        }
+        return pangolin != null ? pangolin : fallback;
+    }
+
+    private static string ColorHex(string colorId) =>
+        ColorUtility.TryParseHtmlString("#" + colorId, out Color color) ? ColorUtility.ToHtmlStringRGB(color) : "FFFFFF";
+
+    private static string Sanitize(string value) =>
+        value.Replace("<", "").Replace(">", "").Replace("\n", " ").Replace("\r", "");
 }
