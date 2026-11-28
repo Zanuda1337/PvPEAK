@@ -14,6 +14,26 @@ static class Program
         return state;
     }
     static void Main() {
+        Assert(HillArena.IsOnSummit(7, HillArena.SummitHeight, 67), "summit center outside");
+        Assert(HillArena.IsOnSummit(10.48, HillArena.SummitHeight, 67), "summit expansion missing");
+        Assert(!HillArena.IsOnSummit(11, HillArena.SummitHeight, 67), "summit too large");
+        Assert(!HillArena.IsOnSummit(7, HillArena.SummitHeight - 0.51, 67), "summit lower height limit missing");
+        Assert(!HillArena.IsOnSummit(7, HillArena.SummitHeight + 1.01, 67), "summit upper height limit missing");
+        var spawnFirst = HillArena.SpawnAt(0, 4);
+        Assert(Near(spawnFirst.X, HillArena.Spawn[0].X) && Near(spawnFirst.Z, HillArena.Spawn[0].Z), "spawn contour was scaled");
+        var spawnQuarter = HillArena.SpawnAt(1, 4);
+        Assert(Math.Sqrt(Math.Pow(spawnQuarter.X - spawnFirst.X, 2) + Math.Pow(spawnQuarter.Z - spawnFirst.Z, 2)) > 9.9, "spawn points not spaced along the perimeter");
+        var standing = new HillRules.Presence(1, true, true, true);
+        var lying = new HillRules.Presence(2, true, true, false);
+        var away = new HillRules.Presence(2, true, false, false);
+        var unknown = new HillRules.Presence(2, false, false, false);
+        Assert(HillRules.Scorer(new[] { standing, away }) == 1, "sole standing player must score");
+        Assert(HillRules.Scorer(new[] { standing, lying }) == 0, "lying player must contest");
+        Assert(HillRules.Scorer(new[] { lying }) == 0, "lying player must not score");
+        Assert(HillRules.Scorer(new[] { standing, unknown }) == 0, "unknown player must block scoring");
+        Assert(HillRules.HasReadinessConfirmation(true, false), "host must not wait for its own Photon property");
+        Assert(!HillRules.HasReadinessConfirmation(false, false), "remote player must confirm readiness");
+        Assert(HillRules.HasReadinessConfirmation(false, true), "remote readiness confirmation ignored");
         var solo = Team(1); var three = Team(3); var five = Team(5);
         var a = LevelScoring.Calculate(solo, 1, 900, 100, 25);
         var b = LevelScoring.Calculate(three, 1, 900, 100, 25);

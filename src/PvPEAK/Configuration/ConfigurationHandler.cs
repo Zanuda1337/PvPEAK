@@ -25,6 +25,7 @@ public class ConfigurationHandler
     public ConfigEntry<float> SimultaneousFinishSeconds;
     public ConfigEntry<string> LevelMultipliers;
     public ConfigEntry<string> LevelParSeconds;
+    public ConfigEntry<int> HillMinutes;
 
     public int ItemSafeDistance => ConfigItemSafeDistance.Value;
 
@@ -55,6 +56,8 @@ public class ConfigurationHandler
             "Flight speed in meters per second.");
         FastFlySpeed = _config.Bind("Development", "Fast Fly Speed", 66f,
             "Flight speed in meters per second while Shift is held.");
+        HillMinutes = _config.Bind("King of the Hill", "Minutes to win", 3,
+            new ConfigDescription("Accumulated time needed to win, in minutes.", new AcceptableValueRange<int>(1, 5)));
 
         FirstFinishBase = _config.Bind("Scoring", "First Finish Base", 100f,
             "Base points for the first finisher before level and speed multipliers.");

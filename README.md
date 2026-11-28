@@ -24,6 +24,16 @@ Works well, and should probably be used with, [PEAK Unlimited](https://thunderst
 - Separate into teams by changing your character colors
 - Launch the game, play peak
 
+## King of the Hill
+
+All players need this version of PvPEAK. In a PvPEAK lobby the host can press **F3** to open the settings menu, use the left and right arrows to select 1–5 minutes, and press F3 again to close it. The setting is saved and applies to the next match. Wait for the party to gather, then press **F9**. The current lobby roster is used for the round; the host waits for each character to be ready, teleports everyone around the climbing platform and starts a five-second countdown. Movement is locked during preparation and the countdown. If the roster changes during preparation, the readiness check restarts.
+
+While waiting for readiness, the host can press F9 again to cancel and unlock movement. The host's HUD and BepInEx log identify the outstanding readiness check.
+
+One standing player on the summit accumulates time. Another player in the zone, including a player who is lying down, stops scoring; climbing players cannot score. The HUD shows avatars and progress. After a win, the winner is shown for five seconds and a new round starts. A player joining during a round can participate with zero progress. Hold the normal airport terminal interaction to end the mode and return to ordinary lobby activity; the host can start it again with F9.
+
+The arena is based on the recorded Airport contours. Spawn points are spaced along the original perimeter; only the summit polygon is expanded by 5% about its centroid. Its height range is 0.5 m below to 1 m above the recorded average surface height. Arena data is built into the plugin and does not require the contour tool or JSON file on each client.
+
 
 ## Installation
 

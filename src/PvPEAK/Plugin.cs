@@ -50,6 +50,8 @@ public partial class Plugin : BaseUnityPlugin
     internal static ScoreTracking? ScoreTracking;
     internal static Conduct? Conduct;
     internal static AutoCampfire? AutoCampfire;
+    internal static KingOfHill? KingOfHill;
+    internal static HillSettingsMenu? HillSettingsMenu;
 
     private void Awake()
     {
@@ -61,6 +63,8 @@ public partial class Plugin : BaseUnityPlugin
         ScoreTracking = gameObject.AddComponent<ScoreTracking>();
         Conduct = gameObject.AddComponent<Conduct>();
         AutoCampfire = gameObject.AddComponent<AutoCampfire>();
+        KingOfHill = gameObject.AddComponent<KingOfHill>();
+        HillSettingsMenu = gameObject.AddComponent<HillSettingsMenu>();
         gameObject.AddComponent<ScoreDisplay>();
         gameObject.AddComponent<ZonePrompts>();
         //NetworkingUtilities.MAX_PLAYERS = ConfigurationHandler.MaxPlayers;
@@ -82,6 +86,7 @@ public partial class Plugin : BaseUnityPlugin
         //PvPeak Patches
         _harmony.PatchAll(typeof(SingleItemSpawnerTrySpawnItemsPatch));
         _harmony.PatchAll(typeof(StartGamePatch));
+        _harmony.PatchAll(typeof(KingOfHillPatch));
         _harmony.PatchAll(typeof(PlayerAddItemPatch));
         _harmony.PatchAll(typeof(ItemInteractablePatch));
         _harmony.PatchAll(typeof(ItemInteractPatch));
@@ -142,6 +147,8 @@ public partial class Plugin : BaseUnityPlugin
         FlyModePatch.Reset();
         Conduct?.ResetState();
         AutoCampfire?.ResetState();
+        KingOfHill?.ResetState();
+        HillSettingsMenu?.Close();
         ScoreTransport?.ClearLocal();
         campfireBackpackMapping.Clear();
         campfireFoodMapping.Clear();

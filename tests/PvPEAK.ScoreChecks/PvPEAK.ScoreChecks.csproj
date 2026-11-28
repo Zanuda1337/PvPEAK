@@ -1,4 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup><Compile Include="../../src/PvPEAK/Model/LevelProgress.cs" Link="LevelProgress.cs" /><Compile Include="../../src/PvPEAK/Model/LevelScoring.cs" Link="LevelScoring.cs" /><Compile Include="../../src/PvPEAK/Model/ScoreLevel.cs" Link="ScoreLevel.cs" /><Compile Include="../../src/PvPEAK/Model/ScoreMatch.cs" Link="ScoreMatch.cs" /><Compile Include="../../src/PvPEAK/Model/ScoreSnapshot.cs" Link="ScoreSnapshot.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../src/PvPEAK/Model/HillArena.cs" Link="HillArena.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../src/PvPEAK/Model/HillRules.cs" Link="HillRules.cs" /></ItemGroup>
 </Project>
