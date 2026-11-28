@@ -60,6 +60,7 @@ public partial class Plugin : BaseUnityPlugin
         Logger.LogInfo($"Plugin {Id} is loaded!");
         ConfigurationHandler = new ConfigurationHandler(Config);
         ScoreTransport = gameObject.AddComponent<ScoreTransport>();
+        gameObject.AddComponent<FlyPermissionSync>();
         ScoreTracking = gameObject.AddComponent<ScoreTracking>();
         Conduct = gameObject.AddComponent<Conduct>();
         AutoCampfire = gameObject.AddComponent<AutoCampfire>();

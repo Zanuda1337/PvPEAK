@@ -1,16 +1,17 @@
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using PvPEAK.GameObjects;
+using PvPEAK.Model;
 
 namespace PvPEAK.Patches;
 
-// Development flight starts from the config value and can be toggled locally.
+// Development flight is available only when allowed in the config.
 [HarmonyPatch]
 internal static class FlyModePatch
 {
     private static bool _gravityDisabled;
-    private static bool? _enabled;
-    private static bool _lastConfigValue;
+    private static readonly FlyToggle Flight = new();
 
     internal static void Reset()
     {
@@ -18,29 +19,24 @@ internal static class FlyModePatch
         if (_gravityDisabled && character && character.refs?.ragdoll != null)
             RestoreGravity(character);
         _gravityDisabled = false;
-        _enabled = null;
+        Flight.Reset();
     }
 
     private static bool IsActive()
     {
-        bool configured = Plugin.ConfigurationHandler.FlyEnabled.Value;
-        if (!_enabled.HasValue || configured != _lastConfigValue)
-        {
-            _enabled = configured;
-            _lastConfigValue = configured;
-        }
-        return _enabled.Value;
+        return Flight.IsActive(FlyPermissionSync.IsAllowed());
     }
 
     [HarmonyPatch(typeof(Character), "Update")]
     [HarmonyPostfix]
     private static void Toggle(Character __instance)
     {
+        if (!FlyPermissionSync.IsAllowed()) return;
         if (!__instance || !__instance.IsLocal || !GUIManager.instance || !__instance.CanDoInput()) return;
         Keyboard? keyboard = Keyboard.current;
         if (keyboard == null || !keyboard.gKey.wasPressedThisFrame) return;
-        _enabled = !IsActive();
-        Plugin.Logger.LogInfo(_enabled.Value ? "Fly mode enabled." : "Fly mode disabled.");
+        bool enabled = Flight.Toggle(true);
+        Plugin.Logger.LogInfo(enabled ? "Fly mode enabled." : "Fly mode disabled.");
     }
 
     [HarmonyPatch(typeof(Character), nameof(Character.CheckGravity))]

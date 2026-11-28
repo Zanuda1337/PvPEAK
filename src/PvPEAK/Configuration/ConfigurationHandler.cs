@@ -51,7 +51,7 @@ public class ConfigurationHandler
         DisableKickAtCampfire = _config.Bind("Controls", "Disable Kick At Campfire", true,
             "Disable kicking within the configured item safe distance of a campfire.");
         FlyEnabled = _config.Bind("Development", "Fly Enabled", false,
-            "Turns development fly mode on or off. The game starts with flight off unless this is true.");
+            "Allow toggling development flight with G. In PvPEAK the host controls this for the room. Flight starts disabled.");
         FlySpeed = _config.Bind("Development", "Fly Speed", 22f,
             "Flight speed in meters per second.");
         FastFlySpeed = _config.Bind("Development", "Fast Fly Speed", 66f,
