@@ -28,14 +28,15 @@ internal sealed class ScoreDisplay : MonoBehaviour
     private bool _scoresWereActive;
     private bool _winnersWereActive;
     private bool _reportedWaitingForScore;
-    private bool _visible = true;
+    private enum DisplayMode { Simple, Advanced, Off }
+    private DisplayMode _mode = DisplayMode.Simple;
 
     private void Update()
     {
         var keyboard = Keyboard.current;
         var character = Character.localCharacter;
         if (Plugin.ItsPvPEAK && character && GUIManager.instance && character.CanDoInput() && keyboard != null && keyboard.uKey.wasPressedThisFrame)
-            _visible = !_visible;
+            _mode = (DisplayMode)(((int)_mode + 1) % 3);
 
         var match = Plugin.ScoreTransport?.Match;
         if (!Plugin.ItsPvPEAK || match == null)
@@ -71,7 +72,9 @@ internal sealed class ScoreDisplay : MonoBehaviour
 
         var match = Plugin.ScoreTransport?.Match;
         bool showScores = Plugin.ItsPvPEAK && match != null;
-        string scores = showScores && _visible ? BuildScores(match!) : "";
+        string scores = showScores && _mode != DisplayMode.Off
+            ? (_mode == DisplayMode.Advanced ? BuildDetails(match!) : BuildScores(match!)) : "";
+        _scores!.fontSize = _mode == DisplayMode.Advanced ? 21f : 28f;
         string winners = Plugin.ItsPvPEAK && match != null ? BuildWinners(match) : "";
         Apply(_scores!, scores, ref _scoreText, ref _scoresWereActive, _scoreSubMeshes);
         Apply(_winners!, winners, ref _winnerText, ref _winnersWereActive, _winnerSubMeshes);
@@ -137,6 +140,64 @@ internal sealed class ScoreDisplay : MonoBehaviour
         }
         return _text.ToString();
     }
+
+    private string BuildDetails(ScoreMatch match)
+    {
+        var level = match.CurrentLevel ?? match.LastCompletedLevel;
+        var totals = match.GetLiveTotals();
+        if (totals.Count == 0) return "";
+        _text.Clear();
+        if (level == null) return BuildScores(match);
+        int number = match.CurrentLevelNumber ?? match.History[match.History.Count - 1].LevelNumber;
+        _text.Append("Уровень ").Append(number).Append(" · множитель ×").Append(level.Multiplier.ToString("0.##"));
+        if (level.IsClosed) _text.Append(" · завершён");
+        var scores = level.GetScores();
+        foreach (var entry in totals.OrderByDescending(entry => entry.Value).ThenBy(entry => entry.Key, StringComparer.Ordinal))
+        {
+            _text.Append('\n').Append("<color=#").Append(ColorHex(entry.Key)).Append('>')
+                .Append(Sanitize(ScoreTeamNames.GetName(entry.Key))).Append(": ").Append(entry.Value.ToString("0.##"));
+            if (scores.TryGetValue(entry.Key, out var score) && level.Teams.TryGetValue(entry.Key, out var team))
+            {
+                _text.Append(" (+").Append(score.Total.ToString("0.##")).Append(" за уровень)");
+                if (team.FirstFinisherId == null)
+                    _text.Append("\n  Ожидается первый финиш");
+                else
+                {
+                    double ownSpeed = 1 + Math.Max(0, (level.ParSeconds - team.FirstFinishTime!.Value) / level.ParSeconds) * 0.5;
+                    double speed = level.FirstBase > 0 ? score.FirstFinish / (level.FirstBase * level.Multiplier) : ownSpeed;
+                    _text.Append("\n  Первый финиш: ").Append(Sanitize(ScoreTracking.PlayerName(team.FirstFinisherId)))
+                        .Append(" — ").Append(FormatTime(team.FirstFinishTime!.Value))
+                        .Append("\n    База ").Append(level.FirstBase.ToString("0.##")).Append(" × уровень ")
+                        .Append(level.Multiplier.ToString("0.##")).Append(" × скорость ").Append(speed.ToString("0.###"))
+                        .Append(" = ").Append(score.FirstFinish.ToString("0.##"));
+                    if (Math.Abs(speed - ownSpeed) > 0.000001)
+                        _text.Append(" (общее время при одновременном финише)");
+                    bool pending = !level.IsClosed && team.Players.Values.Any(player => !player.HasFinished);
+                    double support = pending ? LevelScoring.Calculate(team, level.Multiplier, level.ParSeconds,
+                        level.FirstBase, level.SupportMaximum).Support : score.Support;
+                    _text.Append("\n  Бонус команды: ").Append(support.ToString("0.##"));
+                    if (pending) _text.Append(" (предварительно)");
+                    _text.Append(" · максимум ").Append((level.SupportMaximum * level.Multiplier).ToString("0.##"));
+                }
+                foreach (var player in team.Players.OrderBy(player => player.Key, StringComparer.Ordinal))
+                {
+                    if (team.Players.Count > 1 && player.Key == team.FirstFinisherId) continue;
+                    _text.Append("\n    ").Append(Sanitize(ScoreTracking.PlayerName(player.Key))).Append(": ");
+                    if (player.Value.HasProgress)
+                        _text.Append((player.Value.MaxNormalizedHeight * 100).ToString("0.#")).Append("% · ");
+                    if (player.Value.FinishTime is double finishTime)
+                        _text.Append("финиш за ").Append(FormatTime(finishTime));
+                    else
+                        _text.Append("В пути");
+                    if (!player.Value.IsConnected) _text.Append(" · отключён, вклад 0");
+                }
+            }
+            _text.Append("</color>");
+        }
+        return _text.ToString();
+    }
+
+    private static string FormatTime(double seconds) => $"{(int)(seconds / 60)}:{(int)(seconds % 60):00}";
 
     private string BuildWinners(ScoreMatch match)
     {

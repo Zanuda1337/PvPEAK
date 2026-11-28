@@ -20,6 +20,7 @@ static class Program
         var c = LevelScoring.Calculate(five, 1, 900, 100, 25);
         Assert(Near(a.Total, b.Total) && Near(b.Total, c.Total), "team size changed score");
         Assert(b.Support <= 25 && Near(b.FirstFinish, 125), "speed factor or support cap");
+        Assert(Near(LevelScoring.Calculate(three, 3, 900, 100, 25).Support, b.Support * 3), "level multiplier missing from support");
         five.SetConnected("2", false);
         Assert(LevelScoring.Calculate(five, 1, 900, 100, 25).Support < c.Support, "disconnected player must count as zero");
         five.SetConnected("2", true);
@@ -61,13 +62,17 @@ static class Program
         Assert(restored.History.Count == 1 && restored.CurrentLevelNumber == 1 && restored.CurrentStartTime == 12345, "snapshot lost level history or clock");
         Assert(Near(restored.GetLiveTotals()["red"], match.GetLiveTotals()["red"]), "snapshot changed score");
         Assert(!restored.CurrentLevel!.Teams["red"].Players["r1"].IsConnected, "snapshot lost disconnect");
+        Assert(restored.LastCompletedLevel != null && restored.LastCompletedLevel.IsClosed &&
+            restored.LastCompletedLevel.Teams["red"].Players["r1"].FinishTime == 100, "snapshot lost completed level details");
         restored.CurrentLevel.SetConnected("r1", true);
         Assert(restored.GetLiveTotals()["red"] > match.GetLiveTotals()["red"], "snapshot lost reconnect progress");
         match.CloseLevel();
         Assert(match.History.Count == 2 && match.GetWinningTeams().Single() == "red", "totals across levels incorrect");
         match.Finish();
         var completedSnapshot = System.Text.Json.JsonSerializer.Deserialize<ScoreSnapshot>(System.Text.Json.JsonSerializer.Serialize(ScoreSnapshot.Capture(match)))!;
-        Assert(completedSnapshot.Restore().IsFinished, "finished match not preserved");
+        var completedMatch = completedSnapshot.Restore();
+        Assert(completedMatch.IsFinished && completedMatch.LastCompletedLevel != null &&
+            !completedMatch.LastCompletedLevel.Teams["red"].Players["r1"].IsConnected, "finished match details not preserved");
         Console.WriteLine("Score scenarios passed");
     }
 }

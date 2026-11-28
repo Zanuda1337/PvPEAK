@@ -15,6 +15,7 @@ internal sealed class ScoreMatch
     private readonly ReadOnlyDictionary<string, double> _readOnlyTotals;
 
     public ScoreLevel? CurrentLevel { get; private set; }
+    public ScoreLevel? LastCompletedLevel { get; internal set; }
     public int? CurrentLevelNumber { get; private set; }
     public bool IsFinished { get; private set; }
     public double? CurrentStartTime { get; private set; }
@@ -65,6 +66,7 @@ internal sealed class ScoreMatch
             return false;
 
         CurrentLevel.Close();
+        LastCompletedLevel = CurrentLevel;
         var scores = new Dictionary<string, LevelScore>(CurrentLevel.GetScores(), StringComparer.Ordinal);
         foreach (var score in scores)
         {

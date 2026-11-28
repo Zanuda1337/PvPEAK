@@ -11,6 +11,7 @@ internal sealed class ScoreSnapshot
     public bool IsFinished { get; set; }
     public List<CompletedLevelSnapshot> History { get; set; } = new();
     public ActiveLevelSnapshot? Active { get; set; }
+    public ActiveLevelSnapshot? LastCompleted { get; set; }
 
     public static ScoreSnapshot Capture(ScoreMatch match)
     {
@@ -24,31 +25,38 @@ internal sealed class ScoreSnapshot
         }
 
         if (match.CurrentLevel is { } current && match.CurrentLevelNumber is int number)
-        {
-            var active = new ActiveLevelSnapshot
-            {
-                Number = number, StartTime = match.CurrentStartTime!.Value, Multiplier = current.Multiplier, ParSeconds = current.ParSeconds,
-                FirstBase = current.FirstBase, SupportMaximum = current.SupportMaximum, TieWindow = current.TieWindow,
-                TargetSegment = match.CurrentTargetSegment, StartHeight = match.CurrentStartHeight, EndHeight = match.CurrentEndHeight
-            };
-            foreach (var team in current.Teams)
-            {
-                var players = new Dictionary<string, PlayerScoreSnapshot>(StringComparer.Ordinal);
-                foreach (var entry in team.Value.Players)
-                {
-                    var player = entry.Value;
-                    players.Add(entry.Key, new PlayerScoreSnapshot
-                    {
-                        Connected = player.IsConnected, HasProgress = player.HasProgress,
-                        Height = player.MaxNormalizedHeight, HeightTime = player.TimeAtMaxHeight,
-                        FinishTime = player.FinishTime
-                    });
-                }
-                active.Teams.Add(team.Key, players);
-            }
-            snapshot.Active = active;
-        }
+            snapshot.Active = CaptureLevel(current, number, match.CurrentStartTime!.Value,
+                match.CurrentTargetSegment, match.CurrentStartHeight, match.CurrentEndHeight);
+        if (match.LastCompletedLevel is { } last && match.History.Count > 0)
+            snapshot.LastCompleted = CaptureLevel(last, match.History[match.History.Count - 1].LevelNumber, 0, null, 0, 0);
         return snapshot;
+    }
+
+    private static ActiveLevelSnapshot CaptureLevel(ScoreLevel level, int number, double startTime,
+        int? targetSegment, float startHeight, float endHeight)
+    {
+        var result = new ActiveLevelSnapshot
+        {
+            Number = number, StartTime = startTime, Multiplier = level.Multiplier, ParSeconds = level.ParSeconds,
+            FirstBase = level.FirstBase, SupportMaximum = level.SupportMaximum, TieWindow = level.TieWindow,
+            TargetSegment = targetSegment, StartHeight = startHeight, EndHeight = endHeight
+        };
+        foreach (var team in level.Teams)
+        {
+            var players = new Dictionary<string, PlayerScoreSnapshot>(StringComparer.Ordinal);
+            foreach (var entry in team.Value.Players)
+            {
+                var player = entry.Value;
+                players.Add(entry.Key, new PlayerScoreSnapshot
+                {
+                    Connected = player.IsConnected, HasProgress = player.HasProgress,
+                    Height = player.MaxNormalizedHeight, HeightTime = player.TimeAtMaxHeight,
+                    FinishTime = player.FinishTime
+                });
+            }
+            result.Teams.Add(team.Key, players);
+        }
+        return result;
     }
 
     public ScoreMatch Restore()
@@ -63,24 +71,17 @@ internal sealed class ScoreSnapshot
             match.RestoreCompletedLevel(level.Number, scores);
         }
 
-        if (Active is { } active)
+        if (LastCompleted is { } last)
         {
-            var rosters = active.Teams.ToDictionary(entry => entry.Key,
-                entry => (IEnumerable<string>)entry.Value.Keys, StringComparer.Ordinal);
-            match.StartLevel(active.Number, rosters, active.Multiplier, active.ParSeconds,
-                active.FirstBase, active.SupportMaximum, active.TieWindow, active.StartTime,
-                active.TargetSegment, active.StartHeight, active.EndHeight);
-            foreach (var team in active.Teams.Values)
-            foreach (var entry in team)
-            {
-                var player = entry.Value;
-                if (player.HasProgress && !match.CurrentLevel!.RecordProgress(entry.Key, player.Height, player.HeightTime))
-                    throw new ArgumentException("Invalid player progress in score snapshot.");
-                if (player.FinishTime.HasValue && !match.CurrentLevel!.RecordFinish(entry.Key, player.FinishTime.Value))
-                    throw new ArgumentException("Invalid finish in score snapshot.");
-                match.CurrentLevel!.SetConnected(entry.Key, player.Connected);
-            }
+            if (match.History.Count == 0 || match.History[match.History.Count - 1].LevelNumber != last.Number)
+                throw new ArgumentException("Invalid completed level details.");
+            var details = new ScoreMatch();
+            RestoreLevel(details, last);
+            details.CurrentLevel!.Close();
+            match.LastCompletedLevel = details.CurrentLevel;
         }
+        if (Active is { } active)
+            RestoreLevel(match, active);
         if (IsFinished)
         {
             if (match.CurrentLevel != null) throw new ArgumentException("Finished score snapshot has an active level.");
@@ -88,6 +89,25 @@ internal sealed class ScoreSnapshot
         }
         return match;
     }
+    private static void RestoreLevel(ScoreMatch match, ActiveLevelSnapshot active)
+    {
+        var rosters = active.Teams.ToDictionary(entry => entry.Key,
+            entry => (IEnumerable<string>)entry.Value.Keys, StringComparer.Ordinal);
+        match.StartLevel(active.Number, rosters, active.Multiplier, active.ParSeconds,
+            active.FirstBase, active.SupportMaximum, active.TieWindow, active.StartTime,
+            active.TargetSegment, active.StartHeight, active.EndHeight);
+        foreach (var team in active.Teams.Values)
+        foreach (var entry in team)
+        {
+            var player = entry.Value;
+            if (player.HasProgress && !match.CurrentLevel!.RecordProgress(entry.Key, player.Height, player.HeightTime))
+                throw new ArgumentException("Invalid player progress in score snapshot.");
+            if (player.FinishTime.HasValue && !match.CurrentLevel!.RecordFinish(entry.Key, player.FinishTime.Value))
+                throw new ArgumentException("Invalid finish in score snapshot.");
+            match.CurrentLevel!.SetConnected(entry.Key, player.Connected);
+        }
+    }
+
 }
 
 internal sealed class CompletedLevelSnapshot
