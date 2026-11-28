@@ -4,15 +4,43 @@ using UnityEngine.InputSystem;
 
 namespace PvPEAK.Patches;
 
-// Development flight. It follows Fly Enabled in the BepInEx config and stays off unless that setting is true.
+// Development flight starts from the config value and can be toggled locally.
 [HarmonyPatch]
 internal static class FlyModePatch
 {
     private static bool _gravityDisabled;
+    private static bool? _enabled;
+    private static bool _lastConfigValue;
+
+    internal static void Reset()
+    {
+        Character character = Character.localCharacter;
+        if (_gravityDisabled && character && character.refs?.ragdoll != null)
+            RestoreGravity(character);
+        _gravityDisabled = false;
+        _enabled = null;
+    }
 
     private static bool IsActive()
     {
-        return Plugin.ConfigurationHandler.FlyEnabled.Value;
+        bool configured = Plugin.ConfigurationHandler.FlyEnabled.Value;
+        if (!_enabled.HasValue || configured != _lastConfigValue)
+        {
+            _enabled = configured;
+            _lastConfigValue = configured;
+        }
+        return _enabled.Value;
+    }
+
+    [HarmonyPatch(typeof(Character), "Update")]
+    [HarmonyPostfix]
+    private static void Toggle(Character __instance)
+    {
+        if (!__instance || !__instance.IsLocal || !GUIManager.instance || !__instance.CanDoInput()) return;
+        Keyboard? keyboard = Keyboard.current;
+        if (keyboard == null || !keyboard.gKey.wasPressedThisFrame) return;
+        _enabled = !IsActive();
+        Plugin.Logger.LogInfo(_enabled.Value ? "Fly mode enabled." : "Fly mode disabled.");
     }
 
     [HarmonyPatch(typeof(Character), nameof(Character.CheckGravity))]

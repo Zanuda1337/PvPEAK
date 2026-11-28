@@ -20,7 +20,8 @@ internal static class RescueHookPatch
         var holderTeam = Plugin.teamTracker.GetPlayerTeam(holder.player);
         var targetTeam = Plugin.teamTracker.GetPlayerTeam(target.player);
         if (holderTeam == null || targetTeam == null || holderTeam == targetTeam ||
-            Utility.DistanceToCampfire(target.Center, out _) > Plugin.ConfigurationHandler.ItemSafeDistance)
+            (Utility.DistanceToCampfire(target.Center, out _) > Plugin.ConfigurationHandler.ItemSafeDistance &&
+             Utility.DistanceToCampfire(holder.Center, out _) > Plugin.ConfigurationHandler.ItemSafeDistance))
             return;
 
         __instance.item.raycastingCharacter = false;

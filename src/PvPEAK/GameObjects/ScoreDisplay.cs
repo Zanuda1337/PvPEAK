@@ -5,6 +5,7 @@ using System.Text;
 using PvPEAK.Model;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace PvPEAK.GameObjects;
 
@@ -19,19 +20,38 @@ internal sealed class ScoreDisplay : MonoBehaviour
     private float _addUntil;
     private TextMeshProUGUI? _scores;
     private TextMeshProUGUI? _winners;
-    private string _scoreText = "";
-    private string _winnerText = "";
+    private GUIManager? _gui;
+    private readonly List<TMP_SubMeshUI> _scoreSubMeshes = new();
+    private readonly List<TMP_SubMeshUI> _winnerSubMeshes = new();
+    private string? _scoreText;
+    private string? _winnerText;
+    private bool _scoresWereActive;
+    private bool _winnersWereActive;
+    private bool _reportedWaitingForScore;
+    private bool _visible = true;
 
     private void Update()
     {
+        var keyboard = Keyboard.current;
+        var character = Character.localCharacter;
+        if (Plugin.ItsPvPEAK && character && GUIManager.instance && character.CanDoInput() && keyboard != null && keyboard.uKey.wasPressedThisFrame)
+            _visible = !_visible;
+
         var match = Plugin.ScoreTransport?.Match;
         if (!Plugin.ItsPvPEAK || match == null)
         {
+            if (Plugin.ItsPvPEAK && Plugin.IsAfterAwake && !_reportedWaitingForScore)
+            {
+                Plugin.Logger.LogInfo("Score display is waiting for the match state from the host.");
+                _reportedWaitingForScore = true;
+            }
+            if (!Plugin.ItsPvPEAK) _reportedWaitingForScore = false;
             _historyCount = 0;
             _previousTotals.Clear();
             _showUntil = 0;
             return;
         }
+        _reportedWaitingForScore = false;
 
         if (match.History.Count == _historyCount) return;
 
@@ -51,26 +71,39 @@ internal sealed class ScoreDisplay : MonoBehaviour
 
         var match = Plugin.ScoreTransport?.Match;
         bool showScores = Plugin.ItsPvPEAK && match != null;
-        string scores = showScores ? BuildScores(match!) : "";
+        string scores = showScores && _visible ? BuildScores(match!) : "";
         string winners = Plugin.ItsPvPEAK && match != null ? BuildWinners(match) : "";
-        Apply(_scores!, scores, ref _scoreText);
-        Apply(_winners!, winners, ref _winnerText);
+        Apply(_scores!, scores, ref _scoreText, ref _scoresWereActive, _scoreSubMeshes);
+        Apply(_winners!, winners, ref _winnerText, ref _winnersWereActive, _winnerSubMeshes);
     }
 
     // Keep the labels active. Deactivating a TextMeshPro object clears its renderer,
     // and the next activation leaves it culled, so the scoreboard never comes back.
-    private static void Apply(TextMeshProUGUI label, string value, ref string cache)
+    private static void Apply(TextMeshProUGUI label, string value, ref string? cache, ref bool wasActive,
+        List<TMP_SubMeshUI> subMeshes)
     {
         if (!label.gameObject.activeSelf)
             label.gameObject.SetActive(true);
-        if (cache != value)
+        bool changed = cache != value || label.text != value;
+        if (changed)
         {
             label.text = value;
             cache = value;
-            label.ForceMeshUpdate(true);
         }
+        bool active = label.isActiveAndEnabled;
         if (label.canvasRenderer != null)
             label.canvasRenderer.cull = false;
+        if (active && (changed || !wasActive))
+        {
+            label.ForceMeshUpdate(true);
+            label.GetComponentsInChildren(true, subMeshes);
+        }
+        wasActive = active;
+        // TMP renders fallback-font characters in separate submeshes. Unculling only the
+        // main renderer can leave digits or player-name glyphs hidden after a HUD transition.
+        foreach (var subMesh in subMeshes)
+            if (subMesh && subMesh.isActiveAndEnabled && subMesh.canvasRenderer != null)
+                subMesh.canvasRenderer.cull = false;
     }
 
     private string BuildScores(ScoreMatch match)
@@ -120,33 +153,53 @@ internal sealed class ScoreDisplay : MonoBehaviour
 
     private bool EnsureLabels()
     {
-        if (_scores && _winners)
+        GUIManager gui = GUIManager.instance;
+        if (!gui || !gui.hudCanvas || !gui.interactNameText || !gui.interactNameText.font)
+            return false;
+        if (_gui == gui && _scores && _winners)
             return true;
 
-        GUIManager gui = GUIManager.instance;
-        if (!gui || !gui.interactNameText || gui.interactNameText.font == null || !gui.hudCanvas)
-            return false;
-
+        DestroyLabels();
         Transform parent = gui.hudCanvasGroup != null ? gui.hudCanvasGroup.transform : gui.hudCanvas.transform;
-        TMP_FontAsset font = gui.interactNameText.font.HasCharacter('Б', true)
-            ? gui.interactNameText.font
-            : FontWithCyrillic(gui.interactNameText.font);
-        Material shadow = ShadowMaterial(font);
-        _scores = CreateLabel(parent, "PvPEAK Scores", font, shadow, 28f, TextAlignmentOptions.TopLeft,
+        _scores = CreateLabel(parent, "PvPEAK Scores", gui.interactNameText, 28f, TextAlignmentOptions.TopLeft,
             new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(36f, -80f), new Vector2(760f, 700f));
-        _winners = CreateLabel(parent, "PvPEAK Winners", font, shadow, 40f, TextAlignmentOptions.Center,
+        _winners = CreateLabel(parent, "PvPEAK Winners", gui.interactNameText, 40f, TextAlignmentOptions.Center,
             new Vector2(0.5f, 0.75f), new Vector2(0.5f, 0.75f), Vector2.zero, new Vector2(1200f, 240f));
+        _gui = gui;
         return true;
     }
 
-    private static TextMeshProUGUI CreateLabel(Transform parent, string name, TMP_FontAsset font, Material shadow,
+    private void OnDestroy() => DestroyLabels();
+
+    private void DestroyLabels()
+    {
+        if (_scores) Destroy(_scores.gameObject);
+        if (_winners) Destroy(_winners.gameObject);
+        _scores = null;
+        _winners = null;
+        _scoreSubMeshes.Clear();
+        _winnerSubMeshes.Clear();
+        _gui = null;
+        _scoreText = null;
+        _winnerText = null;
+        _scoresWereActive = false;
+        _winnersWereActive = false;
+    }
+
+    private static TextMeshProUGUI CreateLabel(Transform parent, string name, TextMeshProUGUI source,
         float size, TextAlignmentOptions alignment, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 sizeDelta)
     {
         var obj = new GameObject(name);
         obj.transform.SetParent(parent, false);
         var label = obj.AddComponent<TextMeshProUGUI>();
-        label.font = font;
-        label.fontMaterial = shadow;
+        label.font = source.font;
+        label.fontSharedMaterial = source.fontSharedMaterial;
+        label.fontStyle = source.fontStyle;
+        if (!label.font.HasCharacter('Б', true))
+        {
+            label.font = ZonePrompts.FontWithCyrillic(source.font);
+            label.fontSharedMaterial = label.font.material;
+        }
         label.fontSize = size;
         label.alignment = alignment;
         label.color = Color.white;
@@ -161,44 +214,6 @@ internal sealed class ScoreDisplay : MonoBehaviour
         rect.anchoredPosition = position;
         rect.sizeDelta = sizeDelta;
         return label;
-    }
-
-    private static Material ShadowMaterial(TMP_FontAsset font)
-    {
-        string shadowName = font.name + " Shadow";
-        Material[] materials = Resources.FindObjectsOfTypeAll<Material>();
-        foreach (Material material in materials)
-        {
-            if (material && material.name == shadowName)
-                return material;
-        }
-
-        var copy = new Material(font.material) { name = shadowName };
-        copy.EnableKeyword("UNDERLAY_ON");
-        if (copy.HasProperty("_UnderlayColor"))
-        {
-            copy.SetColor("_UnderlayColor", new Color(0f, 0f, 0f, 0.9f));
-            copy.SetFloat("_UnderlayOffsetX", 0.55f);
-            copy.SetFloat("_UnderlayOffsetY", -0.55f);
-            copy.SetFloat("_UnderlayDilate", 0.2f);
-            copy.SetFloat("_UnderlaySoftness", 0.08f);
-        }
-        return copy;
-    }
-
-    private static TMP_FontAsset FontWithCyrillic(TMP_FontAsset fallback)
-    {
-        TMP_FontAsset? pangolin = null;
-        foreach (TMP_FontAsset font in Resources.FindObjectsOfTypeAll<TMP_FontAsset>())
-        {
-            if (!font || !font.HasCharacter('Б', true))
-                continue;
-            if (font.name.Contains("Pangolin"))
-                pangolin = font;
-            else if (pangolin == null)
-                pangolin = font;
-        }
-        return pangolin != null ? pangolin : fallback;
     }
 
     private static string ColorHex(string colorId) =>

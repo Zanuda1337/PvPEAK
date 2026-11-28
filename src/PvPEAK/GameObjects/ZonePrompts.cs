@@ -11,9 +11,12 @@ namespace PvPEAK.GameObjects;
 internal sealed class ZonePrompts : MonoBehaviour
 {
     private const string SafeZoneText = "Безопасная зона";
+    private const string ConductWarningText = "Неспортивное поведение будет наказано";
+    private static readonly Color ConductWarningColor = new(1f, 0.3f, 0.12f);
     private static readonly RaycastHit[] Hits = new RaycastHit[32];
 
     private TextMeshProUGUI? _safeZone;
+    private Color _safeZoneColor;
     private bool _forcedPrompt;
 
     private void LateUpdate()
@@ -27,11 +30,16 @@ internal sealed class ZonePrompts : MonoBehaviour
         if (!EnsureSafeZone())
             return;
 
-        bool show = InSafeZone();
+        bool inSafeZone = InSafeZone();
+        bool warning = !inSafeZone && Plugin.ItsPvPEAK && Plugin.IsAfterAwake && Conduct.HasFinished(Character.localCharacter);
+        bool show = inSafeZone || warning;
         if (_safeZone!.gameObject.activeSelf != show)
             _safeZone.gameObject.SetActive(show);
-        if (show && _safeZone.text != SafeZoneText)
-            _safeZone.text = SafeZoneText;
+        if (show)
+        {
+            _safeZone.text = warning ? ConductWarningText : SafeZoneText;
+            _safeZone.color = warning ? ConductWarningColor : _safeZoneColor;
+        }
     }
 
     private static bool InSafeZone()
@@ -62,6 +70,7 @@ internal sealed class ZonePrompts : MonoBehaviour
         _safeZone.fontSharedMaterial = source.fontSharedMaterial;
         _safeZone.fontStyle = source.fontStyle;
         _safeZone.color = source.color;
+        _safeZoneColor = source.color;
         _safeZone.alignment = TextAlignmentOptions.Center;
         _safeZone.raycastTarget = false;
         _safeZone.richText = false;
@@ -86,7 +95,7 @@ internal sealed class ZonePrompts : MonoBehaviour
         return true;
     }
 
-    private static TMP_FontAsset FontWithCyrillic(TMP_FontAsset fallback)
+    internal static TMP_FontAsset FontWithCyrillic(TMP_FontAsset fallback)
     {
         TMP_FontAsset[] fonts = Resources.FindObjectsOfTypeAll<TMP_FontAsset>();
         TMP_FontAsset? pangolin = null;

@@ -48,6 +48,8 @@ public partial class Plugin : BaseUnityPlugin
     public static InputAction _toggleCheatsAction;
     internal static ScoreTransport? ScoreTransport;
     internal static ScoreTracking? ScoreTracking;
+    internal static Conduct? Conduct;
+    internal static AutoCampfire? AutoCampfire;
 
     private void Awake()
     {
@@ -57,6 +59,8 @@ public partial class Plugin : BaseUnityPlugin
         ConfigurationHandler = new ConfigurationHandler(Config);
         ScoreTransport = gameObject.AddComponent<ScoreTransport>();
         ScoreTracking = gameObject.AddComponent<ScoreTracking>();
+        Conduct = gameObject.AddComponent<Conduct>();
+        AutoCampfire = gameObject.AddComponent<AutoCampfire>();
         gameObject.AddComponent<ScoreDisplay>();
         gameObject.AddComponent<ZonePrompts>();
         //NetworkingUtilities.MAX_PLAYERS = ConfigurationHandler.MaxPlayers;
@@ -84,8 +88,16 @@ public partial class Plugin : BaseUnityPlugin
         _harmony.PatchAll(typeof(NetworkingPatch));
         _harmony.PatchAll(typeof(StatuePatch));
         _harmony.PatchAll(typeof(CampfireZonePatch));
+        _harmony.PatchAll(typeof(AutoCampfireLifePatch));
         _harmony.PatchAll(typeof(KickInputPatch));
         _harmony.PatchAll(typeof(RescueHookPatch));
+        _harmony.PatchAll(typeof(GrappleModeStartPatch));
+        _harmony.PatchAll(typeof(ConductHookPatch));
+        _harmony.PatchAll(typeof(ConductKickPatch));
+        _harmony.PatchAll(typeof(ConductHelpPatch));
+        _harmony.PatchAll(typeof(ConductRevivePatch));
+        _harmony.PatchAll(typeof(ConductStaminaPatch));
+        _harmony.PatchAll(typeof(ConductBarPatch));
         _harmony.PatchAll(typeof(FlyModePatch));
         _harmony.PatchAll(typeof(RopePatch));
         _harmony.PatchAll(typeof(EndGamePatch));
@@ -126,6 +138,10 @@ public partial class Plugin : BaseUnityPlugin
 
     public static void Reset()
     {
+        GrappleModeStartPatch.Reset();
+        FlyModePatch.Reset();
+        Conduct?.ResetState();
+        AutoCampfire?.ResetState();
         ScoreTransport?.ClearLocal();
         campfireBackpackMapping.Clear();
         campfireFoodMapping.Clear();

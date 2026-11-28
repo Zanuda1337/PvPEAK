@@ -141,6 +141,13 @@ internal sealed class ScoreTracking : MonoBehaviour
         if (Plugin.player_mapping.TryGetValue(userId, out Player player) && player && player.character &&
             !string.IsNullOrWhiteSpace(player.character.characterName))
             return player.character.characterName;
+        var room = PhotonNetwork.CurrentRoom;
+        if (room != null)
+        {
+            foreach (var participant in room.Players.Values)
+                if (participant.UserId == userId && !string.IsNullOrWhiteSpace(participant.NickName))
+                    return participant.NickName;
+        }
         return "Игрок";
     }
 
@@ -164,8 +171,8 @@ internal sealed class ScoreTracking : MonoBehaviour
             bool reached = target
                 ? Vector3.Distance(character.Center, target.transform.position) <= target.moraleBoostRadius
                 : mountain && mountain.IsAtPeak(character.Center);
-            if (!character.data.dead && reached)
-                level.RecordFinish(entry.Key, elapsed);
+            if (!character.data.dead && reached && !entry.Value.HasFinished && level.RecordFinish(entry.Key, elapsed))
+                Plugin.AutoCampfire?.RecordFinish(match, entry.Key);
         }
     }
 
